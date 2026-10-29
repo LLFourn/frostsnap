@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:frostsnap/contexts.dart';
 import 'package:frostsnap/copy_feedback.dart';
 import 'package:frostsnap/device_action_fullscreen_dialog.dart';
 import 'package:frostsnap/device_action_upgrade.dart'
@@ -399,7 +400,14 @@ class _RecoveryFlowStepsState extends State<RecoveryFlowSteps> {
       body: EnterWalletNameView(
         key: _walletNameKey,
         initialWalletName: initialName,
-        initialBitcoinNetwork: initialNetwork,
+        // Same non-subscribing read wallet creation uses: the composition
+        // root decides the session's network — restoring must not silently
+        // pin mainnet when the wallet being restored was created elsewhere.
+        initialBitcoinNetwork:
+            initialNetwork ??
+            context
+                .getInheritedWidgetOfExactType<FrostsnapContext>()
+                ?.defaultNetwork,
         onChanged: (canSubmit) =>
             setState(() => _canSubmitWalletName = canSubmit),
         onSubmit: _ctrl.submitWalletName,

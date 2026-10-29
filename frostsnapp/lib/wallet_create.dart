@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:frostsnap/contexts.dart';
 import 'package:frostsnap/device_action_fullscreen_dialog.dart';
 import 'package:frostsnap/hex.dart';
 import 'package:frostsnap/secure_key_provider.dart';
@@ -39,7 +40,9 @@ class WalletCreateException implements Exception {
 }
 
 class WalletCreateForm {
-  BitcoinNetwork network = BitcoinNetwork.bitcoin;
+  WalletCreateForm({this.network = BitcoinNetwork.bitcoin});
+
+  BitcoinNetwork network;
   String? name;
 
   int? threshold;
@@ -56,7 +59,7 @@ final _host = Platform.isAndroid || Platform.isIOS ? 'phone' : 'computer';
 
 class WalletCreateController extends ChangeNotifier {
   WalletCreateStep _step = WalletCreateStep.values.first;
-  final WalletCreateForm _form = WalletCreateForm();
+  final WalletCreateForm _form;
   final _nameController = TextEditingController();
   String? _nameError;
   final DeviceSetupController _deviceSetup = DeviceSetupController();
@@ -68,7 +71,9 @@ class WalletCreateController extends ChangeNotifier {
   FullscreenActionDialogController? _keygenController;
   AccessStructureRef? _asRef;
 
-  WalletCreateController() {
+  WalletCreateController({
+    BitcoinNetwork defaultNetwork = BitcoinNetwork.bitcoin,
+  }) : _form = WalletCreateForm(network: defaultNetwork) {
     {
       bool firstRun = true;
       _nameController.addListener(() {
@@ -587,7 +592,14 @@ class _WalletCreatePageState extends State<WalletCreatePage> {
   @override
   void initState() {
     super.initState();
-    _controller = WalletCreateController();
+    // Non-subscribing read (FrostsnapContext never changes): the composition root decides the
+    // default network, keeping the sim/regtest branch out of this flow.
+    final defaultNetwork =
+        context
+            .getInheritedWidgetOfExactType<FrostsnapContext>()
+            ?.defaultNetwork ??
+        BitcoinNetwork.bitcoin;
+    _controller = WalletCreateController(defaultNetwork: defaultNetwork);
     _controller.addListener(() => mounted ? setState(() {}) : null);
   }
 
@@ -599,19 +611,24 @@ class _WalletCreatePageState extends State<WalletCreatePage> {
 
   Widget buildWalletNameBody(BuildContext context) {
     return SliverToBoxAdapter(
-      child: TextField(
-        autofocus: true,
-        controller: _controller.nameController,
-        decoration: InputDecoration(
-          border: OutlineInputBorder(),
-          errorText: _controller.nameError,
+      // Accessible name for the field (screen readers + the sim-8 driver target it).
+      child: Semantics(
+        label: 'Wallet name',
+        textField: true,
+        child: TextField(
+          autofocus: true,
+          controller: _controller.nameController,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(),
+            errorText: _controller.nameError,
+          ),
+          maxLength: keyNameMaxLength(),
+          inputFormatters: [nameInputFormatter],
+          textCapitalization: TextCapitalization.words,
+          onSubmitted: (_) {
+            _controller.next(context);
+          },
         ),
-        maxLength: keyNameMaxLength(),
-        inputFormatters: [nameInputFormatter],
-        textCapitalization: TextCapitalization.words,
-        onSubmitted: (_) {
-          _controller.next(context);
-        },
       ),
     );
   }
