@@ -216,17 +216,23 @@ class _DeviceSetupBodyState extends State<_DeviceSetupBody> {
         children: [
           SliverDeviceList(
             updates: ctrl.updates,
-            deviceBuilder: (context, device) => AddDeviceRow(
+            deviceBuilder: (context, device, index) => AddDeviceRow(
               device: device,
               eligibility: ctrl.eligibility(device),
-              nameEditor: (context) => DeviceNameField(
-                controller: _nameControllers.putIfAbsent(
-                  device.id,
-                  () => TextEditingController(text: ctrl.names[device.id]),
+              // Numbered by position so screen readers and the sim driver can target each
+              // device's field unambiguously when several are listed.
+              nameEditor: (context) => Semantics(
+                label: 'Device name ${index + 1}',
+                textField: true,
+                child: DeviceNameField(
+                  controller: _nameControllers.putIfAbsent(
+                    device.id,
+                    () => TextEditingController(text: ctrl.names[device.id]),
+                  ),
+                  focusNode: _focusNode(device.id),
+                  isDuplicate: ctrl.duplicateNamedDeviceIds.contains(device.id),
+                  onChanged: (name) => ctrl.setDeviceName(device.id, name),
                 ),
-                focusNode: _focusNode(device.id),
-                isDuplicate: ctrl.duplicateNamedDeviceIds.contains(device.id),
-                onChanged: (name) => ctrl.setDeviceName(device.id, name),
               ),
               onEditName: () => _focusNode(device.id).requestFocus(),
               onUpgrade: () async => await _upgrade(parentCtx),

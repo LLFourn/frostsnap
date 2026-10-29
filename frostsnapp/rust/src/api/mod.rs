@@ -19,6 +19,7 @@ pub mod send;
 pub mod settings;
 pub mod signer_selection;
 pub mod signing;
+pub mod sim;
 pub mod super_wallet;
 pub mod transaction;
 
